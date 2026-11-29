@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GameZone BD - bilingual gaming news for GTA VI, Free Fire, PUBG and eFootball.">
+  <title>GameZone BD | Gaming News</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">G</span><span>GAMEZONE <b>BD</b></span></a>
+    <nav class="nav">
+      <a href="#latest" data-i18n="latest">Latest News</a>
+      <a href="#categories" data-i18n="categories">Categories</a>
+      <a href="#about" data-i18n="about">About</a>
+    </nav>
+    <button id="languageBtn" class="language-btn" aria-label="Change language">বাংলা</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span><span data-i18n="heroEyebrow">THE WORLD OF GAMING, IN ONE PLACE</span></div>
+        <h1 data-i18n="heroTitle">LEVEL UP YOUR<br><span>GAMING NEWS.</span></h1>
+        <p data-i18n="heroText">The latest updates, stories and gaming headlines — collected automatically, in Bangla and English.</p>
+        <a class="primary-btn" href="#latest"><span data-i18n="explore">Explore Latest News</span> <span>↗</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orb orb-one"></div><div class="orb orb-two"></div>
+        <div class="hero-controller">⌁</div>
+        <div class="hero-tag">GAME ON / BD</div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Website status">
+      <div><strong id="newsCount">—</strong><span data-i18n="totalNews">Published stories</span></div>
+      <div><strong id="feedCount">—</strong><span data-i18n="activeFeeds">Active RSS feeds</span></div>
+      <div><strong id="syncStatus">AUTO</strong><span data-i18n="autoUpdate">Automatic updates</span></div>
+    </section>
+
+    <section id="categories" class="section">
+      <div class="section-heading">
+        <div><div class="eyebrow" data-i18n="browse">BROWSE BY GAME</div><h2 data-i18n="categories">Categories</h2></div>
+      </div>
+      <div class="category-grid">
+        <button class="category-card active" data-category="All"><span class="cat-icon">✦</span><b data-i18n="allGames">All News</b><small data-i18n="allDesc">Everything gaming</small></button>
+        <button class="category-card" data-category="GTA VI"><span class="cat-icon">🚘</span><b>GTA VI</b><small data-i18n="gtaDesc">Grand Theft Auto</small></button>
+        <button class="category-card" data-category="Free Fire"><span class="cat-icon">🔥</span><b>Free Fire</b><small data-i18n="ffDesc">Garena updates</small></button>
+        <button class="category-card" data-category="PUBG"><span class="cat-icon">🎯</span><b>PUBG</b><small data-i18n="pubgDesc">Battlegrounds news</small></button>
+        <button class="category-card" data-category="eFootball"><span class="cat-icon">⚽</span><b>eFootball</b><small data-i18n="efDesc">Football gaming</small></button>
+        <button class="category-card" data-category="Other Gaming"><span class="cat-icon">🎮</span><b data-i18n="other">Other Gaming</b><small data-i18n="otherDesc">More games</small></button>
+      </div>
+    </section>
+
+    <section id="latest" class="section news-section">
+      <div class="section-heading news-heading">
+        <div><div class="eyebrow" data-i18n="freshStories">FRESH FROM THE FEED</div><h2 data-i18n="latest">Latest News</h2></div>
+        <div class="tools">
+          <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search gaming news..." aria-label="Search"></label>
+          <button id="refreshBtn" class="refresh-btn" title="Refresh news">↻ <span data-i18n="refresh">Refresh</span></button>
+        </div>
+      </div>
+      <div id="newsGrid" class="news-grid">
+        <div class="loading-card">Loading gaming news…</div>
+      </div>
+      <p id="emptyState" class="empty-state" hidden>No stories yet. Try refreshing after adding RSS feeds.</p>
+      <button id="loadMoreBtn" class="load-more" hidden data-i18n="loadMore">Load More</button>
+      <p id="notice" class="notice" role="status"></p>
+    </section>
+
+    <section id="about" class="about">
+      <div><div class="eyebrow" data-i18n="aboutEyebrow">BUILT FOR GAMERS</div><h2 data-i18n="aboutTitle">Stay in the game.</h2></div>
+      <p data-i18n="aboutText">GameZone BD gathers gaming headlines from RSS sources and uses AI to create short bilingual summaries. Always visit the original publisher for the full story.</p>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="#"><span class="brand-mark">G</span><span>GAMEZONE <b>BD</b></span></a><span>© <span id="year"></span> GameZone BD. <span data-i18n="footer">Play fair. Stay informed.</span></span></footer>
+  <script src="/app.js"></script>
+</body>
+</html>
