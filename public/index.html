@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
+  <!-- Google Search Console Verification -->
+  <meta name="google-site-verification" content="gPAz6BVXytRVsgn1Xix-k7qKTbR_YNrJ8tc-G4AU4YA" />
+
   <!-- Basic SEO -->
   <title>GameZone BD | Latest Gaming News in Bangla & English</title>
   <meta name="description" content="GameZone BD brings you the latest gaming news, updates and stories about GTA VI, Free Fire, PUBG, eFootball and more in Bangla and English.">
@@ -15,7 +18,7 @@
   <!-- Canonical URL -->
   <link rel="canonical" href="https://gamezone-bd-9ilu.onrender.com/">
 
-  <!-- Open Graph / Facebook -->
+  <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GameZone BD">
   <meta property="og:title" content="GameZone BD | Latest Gaming News">
@@ -27,7 +30,7 @@
   <meta name="twitter:title" content="GameZone BD | Latest Gaming News">
   <meta name="twitter:description" content="Your gaming news hub for GTA VI, Free Fire, PUBG and eFootball.">
 
-  <!-- Website structured data -->
+  <!-- Website Structured Data -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -44,11 +47,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Main stylesheet (only once) -->
+  <!-- Main Stylesheet -->
   <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
+
+  <!-- Header -->
   <header class="topbar">
     <a class="brand" href="/">
       <span class="brand-mark">G</span>
@@ -61,18 +66,25 @@
       <a href="#about" data-i18n="about">About</a>
     </nav>
 
-    <button id="languageBtn" class="language-btn" aria-label="Change language">বাংলা</button>
+    <button id="languageBtn" class="language-btn" aria-label="Change language">
+      বাংলা
+    </button>
   </header>
 
   <main>
+
+    <!-- Hero Section -->
     <section class="hero">
       <div class="hero-copy">
+
         <div class="eyebrow">
           <span class="live-dot"></span>
           <span data-i18n="heroEyebrow">THE WORLD OF GAMING, IN ONE PLACE</span>
         </div>
 
-        <h1 data-i18n="heroTitle">LEVEL UP YOUR<br><span>GAMING NEWS.</span></h1>
+        <h1 data-i18n="heroTitle">
+          LEVEL UP YOUR<br><span>GAMING NEWS.</span>
+        </h1>
 
         <p data-i18n="heroText">
           The latest updates, stories and gaming headlines — collected automatically, in Bangla and English.
@@ -82,6 +94,7 @@
           <span data-i18n="explore">Explore Latest News</span>
           <span>↗</span>
         </a>
+
       </div>
 
       <div class="hero-art" aria-hidden="true">
@@ -92,7 +105,9 @@
       </div>
     </section>
 
+    <!-- Website Statistics -->
     <section class="stats" aria-label="Website status">
+
       <div>
         <strong id="newsCount">—</strong>
         <span data-i18n="totalNews">Published stories</span>
@@ -107,9 +122,12 @@
         <strong id="syncStatus">AUTO</strong>
         <span data-i18n="autoUpdate">Automatic updates</span>
       </div>
+
     </section>
 
+    <!-- Categories Section -->
     <section id="categories" class="section">
+
       <div class="section-heading">
         <div>
           <div class="eyebrow" data-i18n="browse">BROWSE BY GAME</div>
@@ -118,6 +136,7 @@
       </div>
 
       <div class="category-grid">
+
         <button class="category-card active" data-category="All">
           <span class="cat-icon">✦</span>
           <b data-i18n="allGames">All News</b>
@@ -153,25 +172,36 @@
           <b data-i18n="other">Other Gaming</b>
           <small data-i18n="otherDesc">More games</small>
         </button>
+
       </div>
     </section>
 
+    <!-- Latest News Section -->
     <section id="latest" class="section news-section">
+
       <div class="section-heading news-heading">
+
         <div>
           <div class="eyebrow" data-i18n="freshStories">FRESH FROM THE FEED</div>
           <h2 data-i18n="latest">Latest News</h2>
         </div>
 
         <div class="tools">
+
           <label class="search">
             <span>⌕</span>
-            <input id="searchInput" type="search" placeholder="Search gaming news..." aria-label="Search">
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Search gaming news..."
+              aria-label="Search"
+            >
           </label>
 
           <button id="refreshBtn" class="refresh-btn" title="Refresh news">
             ↻ <span data-i18n="refresh">Refresh</span>
           </button>
+
         </div>
       </div>
 
@@ -188,9 +218,12 @@
       </button>
 
       <p id="notice" class="notice" role="status"></p>
+
     </section>
 
+    <!-- About Section -->
     <section id="about" class="about">
+
       <div>
         <div class="eyebrow" data-i18n="aboutEyebrow">BUILT FOR GAMERS</div>
         <h2 data-i18n="aboutTitle">Stay in the game.</h2>
@@ -199,10 +232,14 @@
       <p data-i18n="aboutText">
         GameZone BD gathers gaming headlines from RSS sources and provides short summaries with Bangla and English support. Always visit the original publisher for the full story.
       </p>
+
     </section>
+
   </main>
 
+  <!-- Footer -->
   <footer>
+
     <a class="brand" href="/">
       <span class="brand-mark">G</span>
       <span>GAMEZONE <b>BD</b></span>
@@ -212,8 +249,11 @@
       © <span id="year"></span> GameZone BD.
       <span data-i18n="footer">Play fair. Stay informed.</span>
     </span>
+
   </footer>
 
+  <!-- Main JavaScript -->
   <script src="/app.js"></script>
+
 </body>
-  </html>
+            </html>
