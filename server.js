@@ -21,7 +21,12 @@ const SYNC_MINUTES = Math.max(
   Number(process.env.AUTO_SYNC_MINUTES || 30)
 );
 
-app.use(express.json());
+// Translation safety limits
+const DAILY_TRANSLATION_LIMIT = 3500;
+const MAX_TRANSLATIONS_PER_SYNC = 2;
+const MAX_TRANSLATION_LENGTH = 450;
+
+app.use(express.json({ limit: "100kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 db.pragma("journal_mode = WAL");
@@ -47,6 +52,11 @@ db.exec(`
     url TEXT NOT NULL UNIQUE,
     enabled INTEGER NOT NULL DEFAULT 1
   );
+
+  CREATE TABLE IF NOT EXISTS translation_usage (
+    usage_date TEXT PRIMARY KEY,
+    characters INTEGER NOT NULL DEFAULT 0
+  );
 `);
 
 const defaultFeeds = [
@@ -65,13 +75,11 @@ for (const feed of defaultFeeds) {
 }
 
 const insertNews = db.prepare(`
-  INSERT OR IGNORE INTO news
-  (
+  INSERT OR IGNORE INTO news (
     url, title_en, title_bn, summary_en, summary_bn,
     category, source, image_url, published_at, created_at
   )
-  VALUES
-  (
+  VALUES (
     @url, @title_en, @title_bn, @summary_en, @summary_bn,
     @category, @source, @image_url, @published_at, @created_at
   )
@@ -90,15 +98,23 @@ const updateNews = db.prepare(`
   WHERE url = @url
 `);
 
+const findNews = db.prepare(`
+  SELECT title_en, title_bn, summary_en, summary_bn
+  FROM news
+  WHERE url = ?
+`);
+
 function cleanText(value, max = 5000) {
   return String(value || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
+    .replace(/&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
+    .replace(/&#x27;/gi, "'")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
@@ -144,25 +160,123 @@ function getImage(item) {
   return match?.[1] || null;
 }
 
-// Free rule-based bilingual summary.
-// This does not use an AI API or translate English into Bengali.
-function makeBilingual(title, description) {
-  const cleanDescription = cleanText(description, 1800);
+function todayUTC() {
+  return new Date().toISOString().slice(0, 10);
+}
 
-  const excerpt = cleanDescription
-    ? cleanDescription.slice(0, 420)
-    : `${title}. Read the original source for more details.`;
+function getTranslationUsage() {
+  const row = db.prepare(`
+    SELECT characters
+    FROM translation_usage
+    WHERE usage_date = ?
+  `).get(todayUTC());
 
-  return {
-    title_en: title,
-    title_bn: title,
+  return row?.characters || 0;
+}
 
-    summary_en: excerpt,
+// Reserve characters before calling the translation service.
+// Failed requests also count toward our local safety limit.
+function reserveTranslationCharacters(amount) {
+  const date = todayUTC();
 
-    summary_bn: cleanDescription
-      ? `এই খবরের সংক্ষিপ্ত বিবরণ: ${excerpt}`
-      : `এই খবরের বিস্তারিত জানতে মূল সংবাদটি পড়ুন: ${title}`
-  };
+  const result = db.prepare(`
+    INSERT INTO translation_usage (usage_date, characters)
+    VALUES (?, ?)
+    ON CONFLICT(usage_date)
+    DO UPDATE SET characters = characters + excluded.characters
+    WHERE characters + excluded.characters <= ?
+  `).run(date, amount, DAILY_TRANSLATION_LIMIT);
+
+  return result.changes > 0;
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// MyMemory English-to-Bengali translator
+async function translateToBengali(text) {
+  const original = cleanText(text, MAX_TRANSLATION_LENGTH);
+
+  if (!original) return null;
+
+  if (/[ঀ-৿]/.test(original)) {
+    return original;
+  }
+
+  if (!reserveTranslationCharacters(original.length)) {
+    console.log("Daily translation budget reached.");
+    return null;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      q: original,
+      langpair: "en|bn"
+    });
+
+    const response = await fetch(
+      `https://api.mymemory.translated.net/get?${params}`,
+      {
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          "Accept": "application/json"
+        }
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Translation HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (data.responseStatus !== 200) {
+      throw new Error(
+        data.responseDetails || "Translation service error"
+      );
+    }
+
+    const translated = cleanText(
+      data.responseData?.translatedText || "",
+      1500
+    );
+
+    if (
+      !translated ||
+      /MYMEMORY WARNING/i.test(translated)
+    ) {
+      throw new Error("Invalid translation response");
+    }
+
+    return translated;
+
+  } catch (error) {
+    console.error("Translation error:", error.message);
+    return null;
+  }
+}
+
+function makeFallbackSummary() {
+  return "বাংলা অনুবাদ আপাতত পাওয়া যাচ্ছে না। সম্পূর্ণ খবরের জন্য মূল প্রকাশকের ওয়েবসাইট দেখুন।";
+}
+
+function needsTranslation(existing, title, summary) {
+  if (!existing) return true;
+
+  const titleNeedsWork =
+    existing.title_en !== title ||
+    !existing.title_bn ||
+    existing.title_bn === existing.title_en;
+
+  const summaryNeedsWork =
+    existing.summary_en !== summary ||
+    !existing.summary_bn ||
+    existing.summary_bn === existing.summary_en ||
+    existing.summary_bn.startsWith("এই খবরের সংক্ষিপ্ত বিবরণ:") ||
+    existing.summary_bn === makeFallbackSummary();
+
+  return titleNeedsWork || summaryNeedsWork;
 }
 
 let syncRunning = false;
@@ -177,6 +291,7 @@ async function syncFeeds() {
   let added = 0;
   let updated = 0;
   let checked = 0;
+  let translated = 0;
 
   try {
     const feeds = db
@@ -192,9 +307,7 @@ async function syncFeeds() {
           const url = item.link;
           const title = cleanText(item.title, 220);
 
-          if (!url || !title) {
-            continue;
-          }
+          if (!url || !title) continue;
 
           const description = cleanText(
             item.contentSnippet ||
@@ -205,15 +318,59 @@ async function syncFeeds() {
             1800
           );
 
+          const excerpt = description
+            ? description.slice(0, 350)
+            : `${title}. Read the original source for more details.`;
+
           const category = detectCategory(
             `${title} ${description}`
           );
 
-          const bilingual = makeBilingual(title, description);
+          const existing = findNews.get(url);
+
+          // Preserve valid translations when the source text is unchanged.
+          let title_bn =
+            existing && existing.title_en === title
+              ? existing.title_bn
+              : title;
+
+          let summary_bn =
+            existing && existing.summary_en === excerpt
+              ? existing.summary_bn
+              : makeFallbackSummary();
+
+          const canTranslate =
+            needsTranslation(existing, title, excerpt) &&
+            translated < MAX_TRANSLATIONS_PER_SYNC;
+
+          if (canTranslate) {
+            // Translate one article at a time.
+            const translatedTitle = await translateToBengali(title);
+
+            await sleep(1100);
+
+            const translatedSummary =
+              await translateToBengali(excerpt);
+
+            if (translatedTitle) {
+              title_bn = translatedTitle;
+            }
+
+            if (translatedSummary) {
+              summary_bn = translatedSummary;
+            }
+
+            if (translatedTitle || translatedSummary) {
+              translated++;
+            }
+          }
 
           const newsData = {
             url,
-            ...bilingual,
+            title_en: title,
+            title_bn: title_bn || title,
+            summary_en: excerpt,
+            summary_bn: summary_bn || makeFallbackSummary(),
             category,
             source: feed.name,
             image_url: getImage(item),
@@ -221,11 +378,7 @@ async function syncFeeds() {
             created_at: new Date().toISOString()
           };
 
-          const exists = db
-            .prepare("SELECT 1 FROM news WHERE url = ?")
-            .get(url);
-
-          if (exists) {
+          if (existing) {
             updateNews.run(newsData);
             updated++;
           } else {
@@ -238,6 +391,7 @@ async function syncFeeds() {
 
           checked++;
         }
+
       } catch (error) {
         console.error(
           `Feed error (${feed.name}):`,
@@ -246,11 +400,20 @@ async function syncFeeds() {
       }
     }
 
+    const usage = getTranslationUsage();
+
     console.log(
-      `RSS sync complete. Checked ${checked}, added ${added}, updated ${updated}.`
+      `RSS sync complete. Checked: ${checked}, Added: ${added}, Updated: ${updated}, Translated: ${translated}, Translation characters today: ${usage}.`
     );
 
-    return { checked, added, updated };
+    return {
+      checked,
+      added,
+      updated,
+      translated,
+      translationCharactersToday: usage
+    };
+
   } finally {
     syncRunning = false;
   }
@@ -259,12 +422,17 @@ async function syncFeeds() {
 // News API
 app.get("/api/news", (req, res) => {
   const category = String(req.query.category || "All");
+
   const search = String(req.query.search || "")
     .trim()
     .slice(0, 100);
 
   const lang = req.query.lang === "bn" ? "bn" : "en";
-  const page = Math.max(1, Number(req.query.page || 1));
+
+  const requestedPage = Number(req.query.page || 1);
+  const page = Number.isFinite(requestedPage)
+    ? Math.max(1, Math.floor(requestedPage))
+    : 1;
 
   const limit = 24;
   const offset = (page - 1) * limit;
@@ -344,24 +512,32 @@ app.get("/api/status", (req, res) => {
     .prepare("SELECT COUNT(*) AS count FROM feeds WHERE enabled = 1")
     .get().count;
 
+  const used = getTranslationUsage();
+
   res.json({
     totalNews: total,
     activeFeeds: feeds,
     aiEnabled: false,
-    summaryMode: "free-rule-based",
+    summaryMode: "mymemory-translation",
+    translationEnabled: true,
+    translationProvider: "MyMemory",
+    dailyTranslationLimit: DAILY_TRANSLATION_LIMIT,
+    translationCharactersUsed: used,
+    translationCharactersRemaining: Math.max(
+      0,
+      DAILY_TRANSLATION_LIMIT - used
+    ),
     syncEveryMinutes: SYNC_MINUTES
   });
 });
 
 // RSS Feed list
 app.get("/api/feeds", (req, res) => {
-  const feeds = db
-    .prepare(`
-      SELECT id, name, url, enabled
-      FROM feeds
-      ORDER BY name
-    `)
-    .all();
+  const feeds = db.prepare(`
+    SELECT id, name, url, enabled
+    FROM feeds
+    ORDER BY name
+  `).all();
 
   res.json(feeds);
 });
@@ -388,6 +564,7 @@ app.post("/api/feeds", (req, res) => {
       name,
       url
     });
+
   } catch {
     res.status(409).json({
       error: "This feed may already exist."
@@ -400,6 +577,7 @@ app.post("/api/sync", async (req, res) => {
   try {
     const result = await syncFeeds();
     res.json(result);
+
   } catch (error) {
     console.error("Manual sync error:", error.message);
 
@@ -418,9 +596,7 @@ app.get("*", (req, res) => {
 
 // Start server
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(
-    `GameZone BD running on port ${PORT}`
-  );
+  console.log(`GameZone BD running on port ${PORT}`);
 
   syncFeeds().catch(error => {
     console.error("Initial sync error:", error.message);
