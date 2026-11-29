@@ -1,12 +1,4 @@
 {
-  {
-  "name": "gamezone-bd",
-  "version": "1.0.0",
-  "type": "module",
-  "scripts": {
-    "start": "node server.js"
-  }
-}
   "name": "gamezone-bd",
   "version": "1.0.0",
   "private": true,
